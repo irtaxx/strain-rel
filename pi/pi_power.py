@@ -98,10 +98,17 @@ class PiPower:
         self.selesai_mati = False
         self.buf = bytearray()
         self.t_hb = 0.0
+        self.t_tutup = 0.0
 
     def buka(self):
         """Buka port; kalau gagal, coba lagi terus. Lokasi jauh tidak boleh
         ditinggal dengan layanan yang mati hanya karena kabel belum tercolok."""
+        # Port yang baru saja terputus tidak dibuka lagi seketika: port yang
+        # terbuka tapi tak bisa dibaca (dipakai proses lain, adaptor lepas-pasang)
+        # akan membuat putaran buka-putus berjalan ribuan kali per detik.
+        sisa = self.t_tutup + self.a.coba_ulang - time.monotonic()
+        if sisa > 0:
+            time.sleep(sisa)
         while self.jalan:
             try:
                 self.ser = serial.Serial(self.a.port, self.a.baud, timeout=0.2)
@@ -127,6 +134,7 @@ class PiPower:
         except Exception:
             pass
         self.ser = None
+        self.t_tutup = time.monotonic()
 
     def jalankan(self, perintah: str, batas: float) -> bool:
         """Jalankan perintah luar tanpa shell. True kalau selesai dengan kode 0."""
